@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block heading %}Salary Analysis{% endblock %}
+{% block lead %}Research question 2: how do salary levels vary? Salary = midpoint of the advertised range.{% endblock %}
+{% block content %}
+<section class="grid">
+  <article class="card span-6"><h2>Salary distribution</h2><p class="card-sub">Number of listings per salary band; dashed line = mean</p><div class="chart" id="chart-hist"></div></article>
+  <article class="card span-6"><h2>Salary spread by experience level</h2><p class="card-sub">Box plot: median, quartiles and range (diamond = mean)</p><div class="chart" id="chart-box"></div></article>
+  <article class="card span-6"><h2>Average salary by job title</h2><p class="card-sub">Mean salary midpoint (USD), axis starts at $0</p><div class="chart" id="chart-title"></div></article>
+  <article class="card span-6"><h2>Average salary by industry</h2><p class="card-sub">Mean salary midpoint (USD), axis starts at $0</p><div class="chart" id="chart-industry"></div></article>
+  <article class="card span-6"><h2>Average salary by experience level</h2><p class="card-sub">Mean salary midpoint (USD), axis starts at $0</p><div class="chart" id="chart-exp"></div></article>
+  <article class="card span-6 stats-card"><h2>Salary summary</h2><p class="card-sub">For the current selection</p>
+    <div class="stat-grid">
+      <div><span>Mean</span><strong data-stat="mean">–</strong></div>
+      <div><span>Median</span><strong data-stat="median">–</strong></div>
+      <div><span>Lowest midpoint</span><strong data-stat="min">–</strong></div>
+      <div><span>Highest midpoint</span><strong data-stat="max">–</strong></div>
+    </div></article>
+</section>
+{% include "_insights.html" %}
+{% endblock %}

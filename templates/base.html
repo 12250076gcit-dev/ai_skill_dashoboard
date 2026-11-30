@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | AI Career Analytics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-page="{{ page }}">
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AI</div>
+      <div class="brand-text">
+        <strong>AI Career Analytics</strong>
+        <small>Explore. Analyze. Plan.</small>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Primary">
+      <a href="{{ url_for('overview_page') }}" class="{{ 'active' if page == 'dashboard' else '' }}"><span class="nav-icon">?</span> Dashboard</a>
+      <a href="{{ url_for('skills_page') }}" class="{{ 'active' if page == 'skills' else '' }}"><span class="nav-icon">?</span> AI Skills</a>
+      <a href="{{ url_for('salary_page') }}" class="{{ 'active' if page == 'salary' else '' }}"><span class="nav-icon">$</span> Salary Analysis</a>
+      <a href="{{ url_for('relationships_page') }}" class="{{ 'active' if page == 'relationships' else '' }}"><span class="nav-icon">?</span> Job Roles</a>
+      <a href="#career-explorer"><span class="nav-icon">?</span> Career Explorer</a>
+      <a href="#key-insights"><span class="nav-icon">?</span> Key Insights</a>
+    </nav>
+    <div class="sidebar-foot">Data-driven career insights</div>
+  </aside>
+
+  <main class="main">
+    <header class="hero">
+      <div class="hero-left">
+        <h1>AI Career Analytics</h1>
+        <p class="hero-sub">Explore demand, compensation, and skill trends across AI roles.</p>
+      </div>
+      <div class="hero-right">
+        <span class="badge live"><span class="dot"></span> Live Data</span>
+        <span class="badge muted">Last Updated: <span id="last-updated">--</span></span>
+      </div>
+    </header>
+
+    <section class="filters" aria-label="Filters">
+      <label>
+        <span>Industry</span>
+        <select id="f-industry"><option value="All">All Industries</option></select>
+      </label>
+      <label>
+        <span>Job Role</span>
+        <select id="f-title"><option value="All">All Roles</option></select>
+      </label>
+      <label>
+        <span>Experience Level</span>
+        <select id="f-experience"><option value="All">All Levels</option></select>
+      </label>
+      <label>
+        <span>AI Skill</span>
+        <select id="f-skill"><option value="All">All Skills</option></select>
+      </label>
+      <div class="filter-actions">
+        <button type="button" id="reset-filters" class="btn-reset">Reset</button>
+      </div>
+    </section>
+
+    <div class="meta-row">
+      <div id="result-count" class="result-count">Loading?</div>
+    </div>
+
+    <div id="content">
+      {% block content %}{% endblock %}
+    </div>
+
+    <div id="empty-banner" class="empty-banner" hidden>
+      No job postings match the selected filters. Try adjusting or resetting filters.
+    </div>
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/plotly.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

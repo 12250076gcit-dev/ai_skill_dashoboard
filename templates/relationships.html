@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block heading %}AI Skills and Salary Relationship{% endblock %}
+{% block lead %}Research questions 3 and 4: which skills go with higher pay, and how does experience level matter?{% endblock %}
+{% block content %}
+<section class="grid">
+  <article class="card span-6"><h2>Skill demand vs average salary</h2><p class="card-sub">Each point is one skill; dashed line = linear trend (y-axis does not start at $0)</p><div class="chart" id="chart-scatter"></div></article>
+  <article class="card span-6"><h2>Skills with the highest average salary</h2><p class="card-sub">Top 10 skills: average salary compared with the overall average</p><div class="chart" id="chart-top-paying"></div></article>
+  <article class="card span-6"><h2>Average salary by skill and experience level</h2><p class="card-sub">Blank = fewer than 5 listings (hover for counts)</p><div class="chart xtall" id="chart-heat"></div></article>
+  <article class="card span-6"><h2>Salary levels across experience levels</h2><p class="card-sub">Mean and median salary midpoint (USD), axis starts at $0</p><div class="chart xtall" id="chart-exp-compare"></div></article>
+</section>
+{% include "_insights.html" %}
+{% endblock %}

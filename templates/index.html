@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="kpis" aria-label="Key metrics">
+  <article class="kpi kpi-blue">
+    <div class="kpi-top">
+      <span class="kpi-label">Total Job Postings</span>
+      <span class="kpi-icon">?</span>
+    </div>
+    <div class="kpi-value" id="kpi-jobs">?</div>
+    <div class="kpi-delta" id="delta-jobs" hidden></div>
+  </article>
+  <article class="kpi kpi-purple">
+    <div class="kpi-top">
+      <span class="kpi-label">Average Salary</span>
+      <span class="kpi-icon">$</span>
+    </div>
+    <div class="kpi-value" id="kpi-avg">?</div>
+    <div class="kpi-delta" id="delta-avg" hidden></div>
+  </article>
+  <article class="kpi kpi-green">
+    <div class="kpi-top">
+      <span class="kpi-label">Median Salary</span>
+      <span class="kpi-icon">?</span>
+    </div>
+    <div class="kpi-value" id="kpi-median">?</div>
+    <div class="kpi-delta" id="delta-median" hidden></div>
+  </article>
+  <article class="kpi kpi-orange">
+    <div class="kpi-top">
+      <span class="kpi-label">Top AI Skill</span>
+      <span class="kpi-icon">?</span>
+    </div>
+    <div class="kpi-value kpi-value-text" id="kpi-top-skill">?</div>
+    <div class="kpi-sub" id="kpi-top-skill-sub">Most in-demand</div>
+  </article>
+</section>
+
+<section class="dashboard-grid">
+  <article class="card card-top-skills">
+    <div class="card-head"><h2>Top 10 Most Demanded AI Skills</h2></div>
+    <div class="chart" id="chart-top-skills"></div>
+  </article>
+
+  <article class="card card-donut">
+    <div class="card-head"><h2>AI Skill Distribution</h2></div>
+    <div class="chart" id="chart-donut"></div>
+  </article>
+
+  <article class="card card-insights" id="key-insights">
+    <div class="card-head"><h2>Key Insights</h2></div>
+    <ul class="insight-list" id="insights-list"></ul>
+  </article>
+
+  <article class="card card-role-salary" id="chart-role-salary-card">
+    <div class="card-head"><h2>Salary by Job Role (Median)</h2></div>
+    <div class="chart" id="chart-role-salary"></div>
+  </article>
+
+  <article class="card card-exp-box">
+    <div class="card-head"><h2>Salary by Experience Level</h2></div>
+    <div class="chart" id="chart-exp-box"></div>
+  </article>
+
+  <article class="card card-recs" id="career-explorer">
+    <div class="card-head"><h2>Career Recommendations</h2></div>
+    <ul class="insight-list rec-list" id="recs-list"></ul>
+  </article>
+
+  <article class="card card-scatter">
+    <div class="card-head"><h2>Skill Demand vs Salary</h2><span class="chip-stat" id="corr-chip">r = --</span></div>
+    <div class="chart" id="chart-scatter"></div>
+  </article>
+
+  <article class="card card-industry">
+    <div class="card-head"><h2>Median Salary by Industry</h2></div>
+    <div class="chart" id="chart-industry"></div>
+  </article>
+</section>
+{% endblock %}
