@@ -10,6 +10,17 @@
 5. Open http://127.0.0.1:5000 in your browser. Stop the server with Ctrl+C.
 (If port 5000 is busy on a Mac, change `port=5000` at the bottom of app.py.)
 
+## Deploy to Render
+This project includes a Render Blueprint (`render.yaml`). To deploy:
+1. Push the project to GitHub.
+2. In Render, choose **New > Blueprint** and connect this GitHub repository.
+3. Review the `ai-job-dashboard` web service and choose **Apply**.
+
+Render installs the packages from `requirements.txt` and starts the app with
+Gunicorn. The included `cleaned_ai_jobs.xls` dataset is read from the app folder.
+On Render's free plan, the service may sleep when unused and take a short time to
+wake on the next visit.
+
 ## What each file does
 | File | Purpose |
 |---|---|
