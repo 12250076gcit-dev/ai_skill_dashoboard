@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }} | AI Career Analytics</title>
+  <title>{{ title }} | AI Job Market Analytics Dashboard</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body data-page="{{ page }}">
@@ -12,52 +12,54 @@
     <div class="brand">
       <div class="brand-mark">AI</div>
       <div class="brand-text">
-        <strong>AI Career Analytics</strong>
+        <strong>AI Job Market Analytics Dashboard</strong>
         <small>Explore. Analyze. Plan.</small>
       </div>
     </div>
     <nav class="nav" aria-label="Primary">
-      <a href="{{ url_for('overview_page') }}" class="{{ 'active' if page == 'dashboard' else '' }}"><span class="nav-icon">?</span> Dashboard</a>
-      <a href="{{ url_for('skills_page') }}" class="{{ 'active' if page == 'skills' else '' }}"><span class="nav-icon">?</span> AI Skills</a>
+      <a href="{{ url_for('overview_page') }}" class="{{ 'active' if page == 'dashboard' else '' }}"><span class="nav-icon">⌂</span> Dashboard</a>
+      <a href="{{ url_for('skills_page') }}" class="{{ 'active' if page == 'skills' else '' }}"><span class="nav-icon">▥</span> AI Skills</a>
       <a href="{{ url_for('salary_page') }}" class="{{ 'active' if page == 'salary' else '' }}"><span class="nav-icon">$</span> Salary Analysis</a>
-      <a href="{{ url_for('relationships_page') }}" class="{{ 'active' if page == 'relationships' else '' }}"><span class="nav-icon">?</span> Job Roles</a>
-      <a href="#career-explorer"><span class="nav-icon">?</span> Career Explorer</a>
-      <a href="#key-insights"><span class="nav-icon">?</span> Key Insights</a>
+      <a href="{{ url_for('relationships_page') }}" class="{{ 'active' if page == 'relationships' else '' }}"><span class="nav-icon">♙</span> Job Roles</a>
     </nav>
-    <div class="sidebar-foot">Data-driven career insights</div>
   </aside>
 
   <main class="main">
     <header class="hero">
       <div class="hero-left">
-        <h1>AI Career Analytics</h1>
-        <p class="hero-sub">Explore demand, compensation, and skill trends across AI roles.</p>
-      </div>
-      <div class="hero-right">
-        <span class="badge live"><span class="dot"></span> Live Data</span>
-        <span class="badge muted">Last Updated: <span id="last-updated">--</span></span>
+        <h1>{% block heading %}AI Job Market Analytics Dashboard{% endblock %}</h1>
+        <p class="hero-sub">{% block lead %}Explore demand, compensation, and skill trends across AI roles.{% endblock %}</p>
       </div>
     </header>
 
     <section class="filters" aria-label="Filters">
-      <label>
-        <span>Industry</span>
-        <select id="f-industry"><option value="All">All Industries</option></select>
+      <div class="filter-field">
+        <span class="filter-label">Industry</span>
+        <details class="filter-dropdown">
+          <summary id="industry-summary">All industries</summary>
+          <div id="f-industry-options" class="filter-options" role="group" aria-labelledby="industry-summary"></div>
+        </details>
+      </div>
+      <div class="filter-field">
+        <span class="filter-label">Role</span>
+        <details class="filter-dropdown">
+          <summary id="title-summary">All roles</summary>
+          <div id="f-title-options" class="filter-options" role="group" aria-labelledby="title-summary"></div>
+        </details>
+      </div>
+      <label class="filter-field">
+        <span class="filter-label">Experience</span>
+        <select id="f-experience"><option value="All">All levels</option></select>
       </label>
-      <label>
-        <span>Job Role</span>
-        <select id="f-title"><option value="All">All Roles</option></select>
-      </label>
-      <label>
-        <span>Experience Level</span>
-        <select id="f-experience"><option value="All">All Levels</option></select>
-      </label>
-      <label>
-        <span>AI Skill</span>
-        <select id="f-skill"><option value="All">All Skills</option></select>
-      </label>
+      <div class="filter-field">
+        <span class="filter-label">Skill</span>
+        <details class="filter-dropdown">
+          <summary id="skill-summary">All skills</summary>
+          <div id="f-skill-options" class="filter-options" role="group" aria-labelledby="skill-summary"></div>
+        </details>
+      </div>
       <div class="filter-actions">
-        <button type="button" id="reset-filters" class="btn-reset">Reset</button>
+        <button type="button" id="reset-filters" class="btn-reset">Reset filters</button>
       </div>
     </section>
 

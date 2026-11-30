@@ -1,7 +1,17 @@
 (function () {
   "use strict";
 
-  const state = { industry: "All", title: "All", experience: "All", skill: "All" };
+  const initialParams = new URLSearchParams(window.location.search);
+  const readMultiValues = (key) => initialParams.getAll(key)
+    .reduce((values, raw) => values.concat(raw.split(",")), [])
+    .map(value => value.trim())
+    .filter(value => value && value !== "All");
+  const state = {
+    industry: readMultiValues("industry"),
+    title: readMultiValues("title"),
+    experience: initialParams.get("experience") || "All",
+    skill: readMultiValues("skill"),
+  };
 
   function qs(sel) { return document.querySelector(sel); }
   function qsa(sel) { return Array.from(document.querySelectorAll(sel)); }
@@ -55,12 +65,12 @@
   const baseLayout = {
     paper_bgcolor: "rgba(0,0,0,0)",
     plot_bgcolor: "rgba(0,0,0,0)",
-    font: { family: "Inter, Segoe UI, Arial, sans-serif", color: "#cbd5e1", size: 12 },
+    font: { family: "Inter, Segoe UI, Arial, sans-serif", color: "#334155", size: 12 },
     margin: { t: 20, r: 16, b: 40, l: 50 },
-    xaxis: { gridcolor: "#22304a", zerolinecolor: "#22304a", linecolor: "#22304a", tickcolor: "#22304a" },
-    yaxis: { gridcolor: "#22304a", zerolinecolor: "#22304a", linecolor: "#22304a", tickcolor: "#22304a" },
-    legend: { bgcolor: "rgba(0,0,0,0)", font: { color: "#cbd5e1" } },
-    hoverlabel: { bgcolor: "#111827", bordercolor: "#334155", font: { color: "#e5edf8" } },
+    xaxis: { gridcolor: "#e2e8f0", zerolinecolor: "#cbd5e1", linecolor: "#cbd5e1", tickcolor: "#cbd5e1" },
+    yaxis: { gridcolor: "#e2e8f0", zerolinecolor: "#cbd5e1", linecolor: "#cbd5e1", tickcolor: "#cbd5e1" },
+    legend: { bgcolor: "rgba(255,255,255,0)", font: { color: "#334155" } },
+    hoverlabel: { bgcolor: "#ffffff", bordercolor: "#cbd5e1", font: { color: "#1e293b" } },
   };
 
   const config = { responsive: true, displayModeBar: false };
@@ -91,7 +101,13 @@
 
   function buildQuery() {
     const p = new URLSearchParams();
-    Object.entries(state).forEach(([k, v]) => { if (v && v !== "All") p.set(k, v); });
+    Object.entries(state).forEach(([key, value]) => {
+      if (Array.isArray(value)) {
+        value.forEach(item => p.append(key, item));
+      } else if (value && value !== "All") {
+        p.set(key, value);
+      }
+    });
     const s = p.toString();
     return s ? `?${s}` : "";
   }
@@ -114,11 +130,62 @@
     if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
   }
 
-  function syncSelectsFromState() {
-    if (byId("f-industry")) byId("f-industry").value = state.industry;
-    if (byId("f-title")) byId("f-title").value = state.title;
+  function updateMultiSelectSummary(key) {
+    const config = {
+      industry: { id: "industry-summary", empty: "All industries" },
+      title: { id: "title-summary", empty: "All roles" },
+      skill: { id: "skill-summary", empty: "All skills" },
+    }[key];
+    const summary = config && byId(config.id);
+    if (!summary) return;
+    const selected = state[key];
+    summary.textContent = selected.length === 0
+      ? config.empty
+      : selected.length === 1 ? selected[0] : `${selected.length} selected`;
+    summary.title = selected.join(", ");
+  }
+
+  function fillMultiSelect(containerId, values, key) {
+    const container = byId(containerId);
+    if (!container) return;
+    const availableValues = values || [];
+    state[key] = state[key].filter(value => availableValues.includes(value));
+    container.innerHTML = "";
+    availableValues.forEach(value => {
+      const label = document.createElement("label");
+      label.className = "filter-option";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = value;
+      checkbox.checked = state[key].includes(value);
+      checkbox.addEventListener("change", () => {
+        state[key] = Array.from(container.querySelectorAll("input:checked")).map(input => input.value);
+        updateMultiSelectSummary(key);
+        loadDashboard();
+      });
+      label.appendChild(checkbox);
+      label.appendChild(document.createTextNode(value));
+      container.appendChild(label);
+    });
+    updateMultiSelectSummary(key);
+  }
+
+  function syncFiltersFromState() {
+    const multiSelects = {
+      industry: "f-industry-options",
+      title: "f-title-options",
+      skill: "f-skill-options",
+    };
+    Object.entries(multiSelects).forEach(([key, containerId]) => {
+      const container = byId(containerId);
+      if (container) {
+        container.querySelectorAll("input[type=checkbox]").forEach(input => {
+          input.checked = state[key].includes(input.value);
+        });
+      }
+      updateMultiSelectSummary(key);
+    });
     if (byId("f-experience")) byId("f-experience").value = state.experience;
-    if (byId("f-skill")) byId("f-skill").value = state.skill;
   }
 
   function renderKpis(data) {
@@ -137,23 +204,27 @@
     const d = data.top_skills || { labels: [], values: [] };
     const labels = (d.labels || []).slice().reverse();
     const values = (d.values || []).slice().reverse();
+    const minCount = values.length ? Math.min(...values) - 2 : 0;
+    const maxCount = values.length ? Math.max(...values) + 2 : 1;
     plot("chart-top-skills", [{
-      type: "bar",
-      orientation: "h",
-      x: values,
-      y: labels,
-      marker: { color: "#3b82f6", line: { color: "rgba(255,255,255,0.05)", width: 1 } },
-      hovertemplate: "<b>%{y}</b><br>Postings: %{x}<extra></extra>",
+      type: "scatter",
+      mode: "lines+markers",
+      y: values,
+      x: labels,
+      line: { color: "#6c63ff", width: 2 },
+      marker: { color: "#6c63ff", size: 7 },
+      hovertemplate: "<b>%{x}</b><br>Postings: %{y}<extra></extra>",
     }], {
-      margin: { t: 10, r: 20, b: 40, l: 140 },
-      xaxis: { title: "Number of postings", gridcolor: "#22304a" },
-      yaxis: { automargin: true },
+      margin: { t: 10, r: 12, b: 62, l: 54 },
+      xaxis: { tickangle: -45, tickfont: { size: 8 }, automargin: true },
+      yaxis: { title: "Number of Job Listings", range: [minCount, maxCount], automargin: true },
+      showlegend: false,
     });
     const el = byId("chart-top-skills");
     if (el) el.on('plotly_click', (ev) => {
       if (ev && ev.points && ev.points[0]) {
-        const skill = ev.points[0].y;
-        if (skill) { state.skill = skill; syncSelectsFromState(); loadDashboard(); }
+        const skill = ev.points[0].x;
+        if (skill) { state.skill = [skill]; syncFiltersFromState(); loadDashboard(); }
       }
     });
   }
@@ -166,7 +237,7 @@
       labels: d.labels || [],
       values: d.values || [],
       hole: 0.62,
-      marker: { colors: colors, line: { color: "#101827", width: 2 } },
+      marker: { colors: colors, line: { color: "#ffffff", width: 2 } },
       textinfo: "label+percent",
       textposition: "outside",
       hovertemplate: "<b>%{label}</b><br>Postings: %{value}<br>%{percent}<extra></extra>",
@@ -174,34 +245,34 @@
       margin: { t: 20, r: 20, b: 20, l: 20 },
       showlegend: false,
       annotations: [{
-        text: `<b>${fmtNum(d.total || 0)}</b><br><span style="color:#93a4bf;font-size:12px">Postings</span>`,
-        x: 0.5, y: 0.5, showarrow: false, font: { size: 20, color: "#e5edf8" }
+        text: `<b>${fmtNum(d.total || 0)}</b><br><span style="color:#64748b;font-size:12px">Postings</span>`,
+        x: 0.5, y: 0.5, showarrow: false, font: { size: 20, color: "#1e293b" }
       }]
     });
   }
 
-  function renderRoleSalary(data) {
+  function renderRoleSalary(data, chartId = "chart-role-salary") {
     const d = data.salary_by_role || { labels: [], values: [] };
-    // show highest median at top if many; use horizontal bars for readability
+    // Order job titles by mean salary for a readable low-to-high line.
     const labels = (d.labels || []).slice().reverse();
     const values = (d.values || []).slice().reverse();
-    plot("chart-role-salary", [{
+    plot(chartId, [{
       type: "bar",
-      orientation: "h",
-      x: values,
-      y: labels,
-      marker: { color: "#7c3aed" },
-      hovertemplate: "<b>%{y}</b><br>Median salary: $%{x:,.0f}<extra></extra>",
+      x: labels,
+      y: values,
+      marker: { color: "rgba(139,92,246,0.55)" },
+      hovertemplate: "<b>%{x}</b><br>Average salary: $%{y:,.0f}<extra></extra>",
     }], {
-      margin: { t: 10, r: 20, b: 40, l: 170 },
-      xaxis: { title: "Median salary (USD)", tickprefix: "$", separatethousands: true },
-      yaxis: { automargin: true },
+      margin: { t: 10, r: 12, b: 72, l: 58 },
+      xaxis: { tickangle: -45, tickfont: { size: 8 }, automargin: true },
+      yaxis: { title: "Average salary (USD)", tickprefix: "$", separatethousands: true, rangemode: "tozero" },
+      showlegend: false,
     });
-    const el = byId("chart-role-salary");
+    const el = byId(chartId);
     if (el) el.on('plotly_click', (ev) => {
       if (ev && ev.points && ev.points[0]) {
-        const role = ev.points[0].y;
-        if (role) { state.title = role; syncSelectsFromState(); loadDashboard(); }
+        const role = ev.points[0].x;
+        if (role) { state.title = [role]; syncFiltersFromState(); loadDashboard(); }
       }
     });
   }
@@ -209,113 +280,405 @@
   function renderExpBox(data) {
     const box = data.experience_box || {};
     const order = ["Entry", "Mid", "Senior"].filter(l => Object.prototype.hasOwnProperty.call(box, l));
-    const traces = order.map(level => ({
-      type: "box",
-      name: level,
-      y: (box[level] || []).map(v => Number(v)),
-      boxpoints: false,
-      marker: { color: level === "Entry" ? "#22c55e" : level === "Mid" ? "#3b82f6" : "#f59e0b" },
-      line: { width: 1.5 },
-      hovertemplate: `<b>${level}</b><br>Salary: $%{y:,.0f}<extra></extra>`,
-    }));
+    const groups = order.map(level => {
+      const salaries = (box[level] || []).map(Number).filter(Number.isFinite);
+      return { level, salaries };
+    }).filter(group => group.salaries.length);
+
+    if (!groups.length) {
+      plot("chart-exp-box", [], { showlegend: true });
+      return;
+    }
+
+    const allSalaries = groups.reduce((values, group) => values.concat(group.salaries), []);
+    const minSalary = Math.min(...allSalaries);
+    const maxSalary = Math.max(...allSalaries);
+    const binCount = 24;
+    const xMin = minSalary;
+    const xMax = maxSalary > minSalary ? maxSalary : minSalary + 1000;
+    const binSize = (xMax - xMin) / binCount;
+    const salaryGrid = Array.from({ length: binCount }, (_, i) => xMin + binSize * (i + 0.5));
+    const colors = { Entry: "#22c55e", Mid: "#3b82f6", Senior: "#f59e0b" };
+    // Shared salary bins make the experience-level listing counts directly comparable.
+    const traces = groups.map(group => {
+      const counts = Array(binCount).fill(0);
+      group.salaries.forEach(salary => {
+        const index = Math.min(Math.floor((salary - xMin) / binSize), binCount - 1);
+        if (index >= 0) counts[index] += 1;
+      });
+      return {
+        type: "scatter",
+        mode: "lines+markers",
+        name: group.level,
+        x: salaryGrid,
+        y: counts,
+        line: { color: colors[group.level], width: 2 },
+        marker: { color: colors[group.level], size: 5 },
+        hovertemplate: `<b>${group.level}</b><br>Salary range midpoint: $%{x:,.0f}<br>Listings: %{y}<extra></extra>`,
+      };
+    });
     plot("chart-exp-box", traces, {
-      margin: { t: 10, r: 10, b: 40, l: 60 },
-      yaxis: { title: "Salary (USD)", tickprefix: "$", separatethousands: true },
-      showlegend: false,
+      margin: { t: 10, r: 10, b: 48, l: 60 },
+      xaxis: { title: "Salary midpoint (USD)", tickprefix: "$", separatethousands: true },
+      yaxis: { title: "Number of listings", rangemode: "tozero" },
+      legend: { orientation: "h", y: 1.12 },
+      showlegend: true,
     });
   }
 
-  function renderScatter(data) {
+  function renderScatter(data, chartId = "chart-scatter") {
     const s = data.skill_scatter || { skills: [], demand: [], median_salary: [], r: null, trend: null };
+    const overallMedian = Number(data.kpis && data.kpis.median_salary);
+    if (!Number.isFinite(overallMedian)) {
+      console.error("Cannot render skill salary differences without the overall median salary.");
+      plot(chartId, [], {});
+      return;
+    }
+    const salaryDifferences = (s.median_salary || []).map(value => Number(value) - overallMedian);
+    const axisLimit = Math.max(...salaryDifferences.map(value => Math.abs(value)), 1) * 1.15;
     const traces = [{
       type: "scatter",
       mode: "markers",
       x: s.demand || [],
-      y: s.median_salary || [],
+      y: salaryDifferences,
       text: s.skills || [],
-      marker: { size: 9, color: "#38bdf8", opacity: 0.85, line: { color: "#0ea5e9", width: 1 } },
-      hovertemplate: "<b>%{text}</b><br>Demand: %{x} postings<br>Median salary: $%{y:,.0f}<extra></extra>",
+      customdata: (s.median_salary || []).map((salary, i) => [salary, salaryDifferences[i]]),
+      marker: {
+        size: 9,
+        color: salaryDifferences.map(value => value >= 0 ? "#22c55e" : "#f97316"),
+        opacity: 0.9,
+        line: { color: "#e2e8f0", width: 1 },
+      },
+      hovertemplate: "<b>%{text}</b><br>Demand: %{x} listings<br>Median salary: $%{customdata[0]:,.0f}<br>Difference from overall median: $%{customdata[1]:+,.0f}<extra></extra>",
     }];
     if (s.trend && Array.isArray(s.trend.x) && Array.isArray(s.trend.y)) {
       traces.push({
         type: "scatter",
         mode: "lines",
         x: s.trend.x,
-        y: s.trend.y,
+        y: s.trend.y.map(value => Number(value) - overallMedian),
         name: "Trend",
-        line: { color: "#f97316", width: 2 },
+        line: { color: "#fbbf24", width: 2, dash: "dash" },
         hoverinfo: "skip",
       });
     }
     const chip = byId("corr-chip");
     if (chip) chip.textContent = (s.r === null || s.r === undefined) ? "r = --" : `r = ${Number(s.r).toFixed(2)}`;
-    plot("chart-scatter", traces, {
+    plot(chartId, traces, {
       margin: { t: 10, r: 20, b: 45, l: 60 },
-      xaxis: { title: "Skill demand (postings)" },
-      yaxis: { title: "Median salary (USD)", tickprefix: "$", separatethousands: true },
+      xaxis: { title: "Skill demand (listings)" },
+      yaxis: {
+        title: "Skill median vs overall median (USD)",
+        tickprefix: "$",
+        separatethousands: true,
+        range: [-axisLimit, axisLimit],
+        zeroline: false,
+      },
+      shapes: [{
+        type: "line",
+        xref: "paper",
+        x0: 0,
+        x1: 1,
+        y0: 0,
+        y1: 0,
+        line: { color: "#94a3b8", width: 1, dash: "dot" },
+      }],
       showlegend: false,
     });
-    const el = byId("chart-scatter");
+    const el = byId(chartId);
     if (el) el.on('plotly_click', (ev) => {
       if (ev && ev.points && ev.points[0] && ev.points[0].text) {
-        state.skill = ev.points[0].text;
-        syncSelectsFromState();
+        state.skill = [ev.points[0].text];
+        syncFiltersFromState();
         loadDashboard();
       }
     });
   }
 
-  function renderIndustrySalary(data) {
+  function renderIndustrySalary(data, chartId = "chart-industry") {
     const d = data.salary_by_industry || { labels: [], values: [] };
     const pairs = (d.labels || []).map((l, i) => ({ label: l, value: d.values[i] }))
-      .sort((a, b) => (b.value || 0) - (a.value || 0));
-    const labels = pairs.map(p => p.label).reverse();
-    const values = pairs.map(p => p.value).reverse();
-    plot("chart-industry", [{
-      type: "bar",
-      orientation: "h",
-      x: values,
-      y: labels,
-      marker: { color: "#10b981" },
-      hovertemplate: "<b>%{y}</b><br>Median salary: $%{x:,.0f}<extra></extra>",
-    }], {
-      margin: { t: 10, r: 20, b: 40, l: 110 },
-      xaxis: { title: "Median salary (USD)", tickprefix: "$", separatethousands: true },
-      yaxis: { automargin: true },
+      .sort((a, b) => (a.value || 0) - (b.value || 0));
+    const labels = pairs.map(p => p.label);
+    const values = pairs.map(p => p.value);
+    const overallAverage = Number(data.kpis && data.kpis.avg_salary);
+    const differences = pairs.map(p => {
+      if (!Number.isFinite(overallAverage) || overallAverage === 0 || !Number.isFinite(Number(p.value))) {
+        return "N/A vs avg";
+      }
+      const percent = (Number(p.value) / overallAverage - 1) * 100;
+      return `${percent > 0 ? "+" : ""}${percent.toFixed(1)}% vs avg`;
     });
-    const el = byId("chart-industry");
+    plot(chartId, [{
+      type: "bar",
+      x: labels,
+      y: values,
+      text: differences,
+      textposition: "outside",
+      cliponaxis: false,
+      marker: {
+        color: labels.map((_, i) => i === labels.length - 1 ? "#10b981" : "rgba(16,185,129,0.45)"),
+      },
+      hovertemplate: "<b>%{x}</b><br>Average salary: $%{y:,.0f}<br>%{text}<extra></extra>",
+    }], {
+      margin: { t: 28, r: 12, b: 54, l: 58 },
+      xaxis: { tickangle: -35, tickfont: { size: 8 }, automargin: true },
+      yaxis: { title: "Average salary (USD)", tickprefix: "$", separatethousands: true, rangemode: "tozero" },
+      showlegend: false,
+    });
+    const el = byId(chartId);
     if (el) el.on('plotly_click', (ev) => {
       if (ev && ev.points && ev.points[0]) {
-        const ind = ev.points[0].y;
-        if (ind) { state.industry = ind; syncSelectsFromState(); loadDashboard(); }
+        const ind = ev.points[0].x;
+        if (ind) { state.industry = [ind]; syncFiltersFromState(); loadDashboard(); }
       }
     });
   }
 
-  function renderList(id, items) {
-    const el = byId(id);
-    if (!el) return;
-    el.innerHTML = "";
-    (items || []).forEach(item => {
-      const li = document.createElement("li");
-      const strong = document.createElement("strong");
-      strong.textContent = item.title || "";
-      const p = document.createElement("p");
-      p.textContent = item.text || "";
-      li.appendChild(strong);
-      li.appendChild(p);
-      el.appendChild(li);
+  function renderTopPayingSkills(data) {
+    const d = data.top_paying_skills || { labels: [], values: [], counts: [] };
+    const skills = (d.labels || []).map((label, index) => ({
+      label,
+      salary: Number(d.values[index]),
+      count: Number(d.counts[index]),
+    })).sort((a, b) => b.salary - a.salary);
+    const maxSalary = Math.max(0, ...skills.map(skill => skill.salary));
+    plot("chart-skill-pay", [{
+      type: "bar",
+      orientation: "h",
+      y: skills.map(skill => skill.label),
+      x: skills.map(skill => skill.salary),
+      text: skills.map(skill => `$${(skill.salary / 1000).toFixed(1)}k`),
+      textposition: "outside",
+      textfont: { size: 9 },
+      cliponaxis: false,
+      customdata: skills.map(skill => skill.count),
+      marker: { color: skills.map((_, index) => index === 0 ? "#7c3aed" : "rgba(124,58,237,0.55)") },
+      hovertemplate: "<b>%{y}</b><br>Mean salary midpoint: $%{x:,.0f}<br>Listings with skill: %{customdata}<extra></extra>",
+    }], {
+      margin: { t: 10, r: 42, b: 42, l: 150 },
+      xaxis: {
+        title: "Mean salary midpoint (USD)",
+        tickprefix: "$",
+        separatethousands: true,
+        range: maxSalary > 0 ? [0, maxSalary * 1.18] : undefined,
+        rangemode: "tozero",
+      },
+      yaxis: { autorange: "reversed", automargin: true },
+      showlegend: false,
     });
-    if (!items || items.length === 0) {
-      const li = document.createElement("li");
-      const p = document.createElement("p");
-      p.textContent = "No insights available for the current selection.";
-      li.appendChild(p);
-      el.appendChild(li);
+  }
+
+  function renderSkillsByIndustry(data, chartId = "chart-skills-industry") {
+    const d = data.skills_by_industry || { labels: [], series: [] };
+    const compactLayout = chartId === "chart-role-skills-industry";
+    const traces = (d.series || []).map(series => ({
+      type: "bar",
+      name: series.name,
+      x: d.labels || [],
+      y: series.values || [],
+      hovertemplate: "<b>%{x}</b><br>%{y} listings in %{fullData.name}<extra></extra>",
+    }));
+    plot(chartId, traces, {
+      barmode: "group",
+      margin: compactLayout
+        ? { t: 10, r: 122, b: 54, l: 52 }
+        : { t: 12, r: 12, b: 72, l: 54 },
+      xaxis: { tickangle: compactLayout ? -30 : -35, automargin: true, tickfont: { size: compactLayout ? 9 : 12 } },
+      yaxis: { title: "Number of listings", rangemode: "tozero" },
+      legend: compactLayout
+        ? { orientation: "v", x: 1.02, xanchor: "left", y: 0.5, yanchor: "middle", font: { size: 9 } }
+        : { orientation: "h", y: -0.28 },
+      showlegend: true,
+    });
+    const el = byId(chartId);
+    if (el) el.on("plotly_click", ev => {
+      const industry = ev && ev.points && ev.points[0] && ev.points[0].data.name;
+      if (industry) {
+        state.industry = [industry];
+        syncFiltersFromState();
+        loadDashboard();
+      }
+    });
+  }
+
+  function renderSalaryDistribution(data) {
+    const d = data.salary_distribution || { centers: [], counts: [] };
+    const mean = data.salary_summary && Number(data.salary_summary.mean);
+    plot("chart-hist", [{
+      type: "bar",
+      x: d.centers || [],
+      y: d.counts || [],
+      marker: { color: "rgba(59,130,246,0.68)" },
+      hovertemplate: "Salary midpoint: $%{x:,.0f}<br>Listings: %{y}<extra></extra>",
+    }], {
+      margin: { t: 10, r: 12, b: 48, l: 55 },
+      xaxis: { title: "Salary midpoint (USD)", tickprefix: "$", separatethousands: true },
+      yaxis: { title: "Number of listings", rangemode: "tozero" },
+      shapes: Number.isFinite(mean) ? [{
+        type: "line",
+        xref: "x",
+        yref: "paper",
+        x0: mean,
+        x1: mean,
+        y0: 0,
+        y1: 1,
+        line: { color: "#ef4444", dash: "dash", width: 2 },
+      }] : [],
+      showlegend: false,
+    });
+  }
+
+  function renderSalaryBox(data) {
+    const box = data.experience_box || {};
+    const colors = { Entry: "#22c55e", Mid: "#3b82f6", Senior: "#f59e0b" };
+    const traces = Object.keys(box).map(level => ({
+      type: "box",
+      name: level,
+      y: (box[level] || []).map(Number),
+      boxpoints: false,
+      boxmean: true,
+      marker: { color: colors[level] || "#64748b" },
+      line: { color: colors[level] || "#64748b", width: 1.5 },
+      hovertemplate: `<b>${level}</b><br>Salary midpoint: $%{y:,.0f}<extra></extra>`,
+    }));
+    plot("chart-box", traces, {
+      margin: { t: 10, r: 12, b: 48, l: 60 },
+      yaxis: { title: "Salary midpoint (USD)", tickprefix: "$", separatethousands: true, rangemode: "tozero" },
+      showlegend: false,
+    });
+  }
+
+  function renderJobsByIndustry(data) {
+    const d = data.jobs_by_industry || { labels: [], values: [] };
+    const labels = d.labels || [];
+    plot("chart-jobs-industry", [{
+      type: "bar",
+      orientation: "h",
+      y: labels,
+      x: d.values || [],
+      marker: { color: labels.map((_, i) => i === 0 ? "#3b82f6" : "rgba(59,130,246,0.55)") },
+      hovertemplate: "<b>%{y}</b><br>Job postings: %{x}<extra></extra>",
+    }], {
+      margin: { t: 10, r: 12, b: 42, l: 145 },
+      xaxis: { title: "Number of job postings", rangemode: "tozero" },
+      yaxis: { autorange: "reversed", automargin: true },
+      showlegend: false,
+    });
+    const el = byId("chart-jobs-industry");
+    if (el) el.on("plotly_click", ev => {
+      const industry = ev && ev.points && ev.points[0] && ev.points[0].y;
+      if (industry) {
+        state.industry = [industry];
+        syncFiltersFromState();
+        loadDashboard();
+      }
+    });
+  }
+
+  function renderHighestPayingRoles(data) {
+    const d = data.salary_by_role || { labels: [], values: [] };
+    const roles = (d.labels || []).map((label, index) => ({
+      label,
+      salary: Number(d.values[index]),
+    })).sort((a, b) => b.salary - a.salary);
+    plot("chart-highest-paying-roles", [{
+      type: "bar",
+      orientation: "h",
+      y: roles.map(role => role.label),
+      x: roles.map(role => role.salary),
+      marker: { color: roles.map((_, index) => index === 0 ? "#22c55e" : "rgba(34,197,94,0.55)") },
+      hovertemplate: "<b>%{y}</b><br>Average salary midpoint: $%{x:,.0f}<extra></extra>",
+    }], {
+      margin: { t: 10, r: 12, b: 42, l: 160 },
+      xaxis: { title: "Average salary midpoint (USD)", tickprefix: "$", separatethousands: true, rangemode: "tozero" },
+      yaxis: { autorange: "reversed", automargin: true },
+      showlegend: false,
+    });
+    const el = byId("chart-highest-paying-roles");
+    if (el) el.on("plotly_click", ev => {
+      const role = ev && ev.points && ev.points[0] && ev.points[0].y;
+      if (role) {
+        state.title = [role];
+        syncFiltersFromState();
+        loadDashboard();
+      }
+    });
+  }
+
+  function renderSeniorityDistribution(data) {
+    const d = data.experience_summary || { labels: [], counts: [] };
+    const labels = d.labels || [];
+    const values = d.counts || [];
+    const colors = { Entry: "#315cde", Mid: "#829eea", Senior: "#d7def6" };
+    plot("chart-seniority-distribution", [{
+      type: "pie",
+      labels,
+      values,
+      hole: 0.52,
+      sort: false,
+      textinfo: "value",
+      textposition: "inside",
+      insidetextfont: { color: "#172554", size: 12 },
+      marker: {
+        colors: labels.map(level => colors[level] || "#94a3b8"),
+        line: { color: "#ffffff", width: 2 },
+      },
+      hovertemplate: "<b>%{label}</b><br>Listings: %{value} (%{percent})<extra></extra>",
+    }], {
+      margin: { t: 8, r: 8, b: 48, l: 8 },
+      legend: {
+        orientation: "h",
+        x: 0.5,
+        xanchor: "center",
+        y: -0.12,
+        font: { size: 10 },
+      },
+      showlegend: true,
+    });
+  }
+
+  function renderDetailPage(page, data) {
+    if (page === "skills") {
+      renderTopSkills(data);
+      renderSkillsByIndustry(data);
+    } else if (page === "salary") {
+      renderSalaryDistribution(data);
+      renderSalaryBox(data);
+      renderRoleSalary(data, "chart-title");
+      renderIndustrySalary(data, "chart-industry");
+      renderTopPayingSkills(data);
+    } else if (page === "relationships") {
+      renderJobsByIndustry(data);
+      renderSeniorityDistribution(data);
+      renderHighestPayingRoles(data);
+      renderSkillsByIndustry(data, "chart-role-skills-industry");
     }
   }
 
+  // Hide filtered category charts and reflow the remaining dashboard panels.
+  function updateChartVisibility() {
+    const grid = qs(".dashboard-grid");
+    const roleCard = byId("chart-role-salary-card");
+    const industryCard = byId("chart-industry-card");
+    if (!grid || !roleCard || !industryCard) return;
+
+    roleCard.hidden = state.title.length === 1;
+    industryCard.hidden = state.industry.length === 1;
+
+    const visibleCards = Array.from(grid.children).filter(card => !card.hidden);
+    grid.classList.toggle("dashboard-grid--four", visibleCards.length === 4);
+    grid.classList.toggle("dashboard-grid--five", visibleCards.length === 5);
+    visibleCards.forEach((card, index) => {
+      card.classList.remove("dashboard-card-half", "dashboard-card-wide");
+      if (visibleCards.length === 5) {
+        card.classList.add(index < 3 ? "dashboard-card-half" : "dashboard-card-wide");
+      }
+    });
+  }
+
   function renderDashboard(data) {
+    updateChartVisibility();
     if (!data || data.empty || (data.n === 0)) {
       setResultCount(0, data && data.total ? data.total : 0);
       showEmpty(true);
@@ -323,7 +686,11 @@
     }
     showEmpty(false);
     setResultCount(data.n, data.total);
-    if (byId("last-updated") && data.last_updated) byId("last-updated").textContent = data.last_updated;
+    const page = document.body.dataset.page || "dashboard";
+    if (page !== "dashboard") {
+      renderDetailPage(page, data);
+      return;
+    }
     renderKpis(data);
     renderTopSkills(data);
     renderDonut(data);
@@ -331,8 +698,6 @@
     renderExpBox(data);
     renderScatter(data);
     renderIndustrySalary(data);
-    renderList("insights-list", data.key_insights || []);
-    renderList("recs-list", data.recommendations || []);
   }
 
   async function loadDashboard() {
@@ -350,35 +715,54 @@
   }
 
   async function init() {
-    // Only initialize dashboard behavior when dashboard elements exist
-    if (!byId("chart-top-skills") || !byId("f-industry")) return;
+    if (!byId("f-industry-options")) return;
+    qsa(".filter-dropdown").forEach(dropdown => {
+      dropdown.addEventListener("toggle", () => {
+        const field = dropdown.closest(".filter-field");
+        if (field) field.classList.toggle("filter-field-open", dropdown.open);
+        if (dropdown.open) {
+          qsa(".filter-dropdown").forEach(other => {
+            if (other !== dropdown) {
+              other.open = false;
+              const otherField = other.closest(".filter-field");
+              if (otherField) otherField.classList.remove("filter-field-open");
+            }
+          });
+        }
+      });
+    });
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".filter-dropdown")) {
+        qsa(".filter-dropdown[open]").forEach(dropdown => { dropdown.open = false; });
+      }
+    });
+
     try {
       const meta = await fetchJson("/api/meta");
-      fillSelect("f-industry", meta.industries || meta.industry || [], "All Industries");
-      fillSelect("f-title", meta.titles || meta.title || [], "All Roles");
+      fillMultiSelect("f-industry-options", meta.industries || meta.industry || [], "industry");
+      fillMultiSelect("f-title-options", meta.titles || meta.title || [], "title");
       fillSelect("f-experience", meta.experiences || meta.experience || [], "All Levels");
-      fillSelect("f-skill", meta.skills || [], "All Skills");
-      const lu = byId("last-updated");
-      if (lu) lu.textContent = meta.last_updated || "?";
-      syncSelectsFromState();
+      fillMultiSelect("f-skill-options", meta.skills || [], "skill");
+      syncFiltersFromState();
     } catch (e) {
       console.error("Failed to load meta", e);
     }
 
-    const bind = (id, key) => {
-      const el = byId(id);
-      if (!el) return;
-      el.addEventListener("change", () => { state[key] = el.value || "All"; loadDashboard(); });
-    };
-    bind("f-industry", "industry");
-    bind("f-title", "title");
-    bind("f-experience", "experience");
-    bind("f-skill", "skill");
+    const experience = byId("f-experience");
+    if (experience) {
+      experience.addEventListener("change", () => {
+        state.experience = experience.value || "All";
+        loadDashboard();
+      });
+    }
 
     const reset = byId("reset-filters");
     if (reset) reset.addEventListener("click", () => {
-      state.industry = "All"; state.title = "All"; state.experience = "All"; state.skill = "All";
-      syncSelectsFromState();
+      state.industry = [];
+      state.title = [];
+      state.experience = "All";
+      state.skill = [];
+      syncFiltersFromState();
       loadDashboard();
     });
 

@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{% block heading %}AI Skills and Salary Relationship{% endblock %}
-{% block lead %}Research questions 3 and 4: which skills go with higher pay, and how does experience level matter?{% endblock %}
+{% block heading %}Job Roles and Industry Analysis{% endblock %}
+{% block lead %}Explore posting volume, seniority mix, and salary by role for the current filters.{% endblock %}
 {% block content %}
-<section class="grid">
-  <article class="card span-6"><h2>Skill demand vs average salary</h2><p class="card-sub">Each point is one skill; dashed line = linear trend (y-axis does not start at $0)</p><div class="chart" id="chart-scatter"></div></article>
-  <article class="card span-6"><h2>Skills with the highest average salary</h2><p class="card-sub">Top 10 skills: average salary compared with the overall average</p><div class="chart" id="chart-top-paying"></div></article>
-  <article class="card span-6"><h2>Average salary by skill and experience level</h2><p class="card-sub">Blank = fewer than 5 listings (hover for counts)</p><div class="chart xtall" id="chart-heat"></div></article>
-  <article class="card span-6"><h2>Salary levels across experience levels</h2><p class="card-sub">Mean and median salary midpoint (USD), axis starts at $0</p><div class="chart xtall" id="chart-exp-compare"></div></article>
+<section class="grid role-grid">
+  <article class="card role-seniority-card"><h2>Seniority distribution of job openings</h2><p class="card-sub">Filtered listings by experience level</p><div class="chart" id="chart-seniority-distribution"></div></article>
+  <article class="card role-industry-card"><h2>Job postings by industry</h2><p class="card-sub">Listings in each industry for the current filters</p><div class="chart" id="chart-jobs-industry"></div></article>
+  <article class="card role-salary-card"><h2>Highest-paying job roles</h2><p class="card-sub">Average salary midpoint (USD), highest first; click a role to filter</p><div class="chart" id="chart-highest-paying-roles"></div></article>
+  <article class="card role-skills-industry-card"><h2>Industry comparison</h2><p class="card-sub">Compare how often industries request the five most-demanded AI skills</p><div class="chart" id="chart-role-skills-industry"></div></article>
 </section>
-{% include "_insights.html" %}
 {% endblock %}

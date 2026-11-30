@@ -1,5 +1,5 @@
 """
-AI Career Analytics Dashboard - Flask backend
+AI Job Market Analytics Dashboard - Flask backend
 ===========================================
 
 Loads the cleaned AI jobs dataset, serves the dashboard UI, and exposes JSON
@@ -164,23 +164,31 @@ def display_industry(name: str) -> str:
 
 def apply_filters(args) -> pd.DataFrame:
     f = DF
-    mapping = {
-        "industry": "industry",
-        "title": "job_title",
-        "job_role": "job_title",
-        "experience": "experience_level",
-    }
-    for param, col in mapping.items():
-        val = args.get(param)
-        if val and val != "All" and col in f.columns:
-            # accept display label for industry
-            if col == "industry" and val not in set(f[col]):
-                rev = {v: k for k, v in INDUSTRY_LABELS.items()}
-                val = rev.get(val, val)
-            f = f[f[col] == val]
-    skill = args.get("skill")
-    if skill and skill != "All":
-        f = f[f["skills_list"].apply(lambda skills: skill in skills)]
+    # Accept both repeated parameters and comma-separated values for multiselect filters.
+    def selected_values(param: str) -> list[str]:
+        return [
+            value.strip()
+            for raw in args.getlist(param)
+            for value in raw.split(",")
+            if value.strip() and value.strip() != "All"
+        ]
+
+    # Values within a category are ORed; separate categories are combined with AND.
+    for param, col in (("industry", "industry"), ("title", "job_title"), ("job_role", "job_title")):
+        values = selected_values(param)
+        if values and col in f.columns:
+            if col == "industry":
+                reverse_labels = {label: name for name, label in INDUSTRY_LABELS.items()}
+                values = [reverse_labels.get(value, value) for value in values]
+            f = f[f[col].isin(values)]
+
+    experience = args.get("experience")
+    if experience and experience != "All" and "experience_level" in f.columns:
+        f = f[f["experience_level"] == experience]
+
+    skills = selected_values("skill")
+    if skills:
+        f = f[f["skills_list"].apply(lambda listing_skills: any(skill in listing_skills for skill in skills))]
     return f
 
 
@@ -336,23 +344,22 @@ def build_recommendations(f: pd.DataFrame, top_table: pd.DataFrame, r: float | N
 # ----------------------------------------------------------------------------
 @app.route("/")
 def overview_page():
-    return render_template("index.html", page="dashboard", title="AI Career Analytics")
+    return render_template("index.html", page="dashboard", title="Dashboard")
 
 
 @app.route("/skills")
 def skills_page():
-    # Kept for navigation compatibility; primary redesigned view is the dashboard.
-    return render_template("index.html", page="dashboard", title="AI Career Analytics")
+    return render_template("skills.html", page="skills", title="AI Skills Demand Analysis")
 
 
 @app.route("/salary")
 def salary_page():
-    return render_template("index.html", page="dashboard", title="AI Career Analytics")
+    return render_template("salary.html", page="salary", title="Salary Analysis")
 
 
 @app.route("/relationships")
 def relationships_page():
-    return render_template("index.html", page="dashboard", title="AI Career Analytics")
+    return render_template("relationships.html", page="relationships", title="Skills and Salary Relationships")
 
 
 @app.route("/api/meta")
@@ -394,8 +401,8 @@ def api_dashboard():
     median_salary = safe_num(f["salary_mid"].median(), 0)
     top_skill = top.iloc[0]["skill"] if not top.empty else None
 
-    # Salary by role (median)
-    role = (f.groupby("job_title")["salary_mid"].median().sort_values(ascending=False).reset_index())
+    # Average salary midpoint by job title.
+    role = (f.groupby("job_title")["salary_mid"].mean().sort_values(ascending=False).reset_index())
     role_chart = {
         "labels": role["job_title"].tolist(),
         "values": [safe_num(v, 0) for v in role["salary_mid"]],
@@ -417,11 +424,92 @@ def api_dashboard():
         r = None
         trend = None
 
-    # Median salary by industry
-    ind = (f.groupby("industry")["salary_mid"].median().sort_values(ascending=False).reset_index())
+    # Average salary midpoint by industry.
+    ind = (f.groupby("industry")["salary_mid"].mean().sort_values(ascending=False).reset_index())
     ind_chart = {
         "labels": [display_industry(x) for x in ind["industry"].tolist()],
         "values": [safe_num(v, 0) for v in ind["salary_mid"]],
+    }
+    jobs_by_industry = f.groupby("industry").size().sort_values(ascending=False)
+    jobs_industry_chart = {
+        "labels": [display_industry(x) for x in jobs_by_industry.index.tolist()],
+        "values": [int(value) for value in jobs_by_industry.tolist()],
+    }
+
+    skill_long = explode_skills(f)
+    top_industry_skills = top.head(5)["skill"].tolist()
+    industry_series = []
+    for industry in sorted(f["industry"].dropna().unique(), key=display_industry):
+        counts = skill_long.loc[skill_long["industry"] == industry, "skill"].value_counts()
+        industry_series.append({
+            "name": display_industry(industry),
+            "values": [int(counts.get(skill, 0)) for skill in top_industry_skills],
+        })
+
+    skill_names = sorted(skill_long["skill"].dropna().unique().tolist())
+    title_names = sorted(f["job_title"].dropna().unique().tolist())
+    skill_title_counts = (
+        skill_long.groupby(["job_title", "skill"]).size()
+        if not skill_long.empty else pd.Series(dtype=int)
+    )
+    title_totals = f["job_title"].value_counts()
+    skill_title_values = []
+    skill_title_count_values = []
+    for title_name in title_names:
+        counts = [int(skill_title_counts.get((title_name, skill), 0)) for skill in skill_names]
+        total = int(title_totals.get(title_name, 0))
+        skill_title_count_values.append(counts)
+        skill_title_values.append([
+            safe_num(count / total * 100, 1) if total else None
+            for count in counts
+        ])
+
+    tools_long = f[["tools_list"]].explode("tools_list")["tools_list"].dropna()
+    tools_long = tools_long[tools_long.astype(str).str.strip() != ""]
+    tool_counts = tools_long.value_counts()
+
+    salary_values = f["salary_mid"].dropna().to_numpy(dtype=float)
+    histogram_counts, histogram_edges = np.histogram(
+        salary_values,
+        bins=min(20, max(1, len(salary_values))),
+    )
+    experience_names = [level for level in EXP_ORDER if level in set(f["experience_level"])]
+    experience_summary = {"labels": [], "means": [], "medians": [], "counts": []}
+    for level in experience_names:
+        values = f.loc[f["experience_level"] == level, "salary_mid"].dropna()
+        experience_summary["labels"].append(level)
+        experience_summary["means"].append(safe_num(values.mean(), 0))
+        experience_summary["medians"].append(safe_num(values.median(), 0))
+        experience_summary["counts"].append(int(len(values)))
+
+    skill_experience_stats = {}
+    if not skill_long.empty:
+        for (skill_name, level), group in skill_long.groupby(["skill", "experience_level"]):
+            skill_experience_stats[(skill_name, level)] = {
+                "count": int(len(group)),
+                "mean": safe_num(group["salary_mid"].mean(), 0),
+            }
+    skill_experience_values = []
+    skill_experience_counts = []
+    for skill_name in skill_names:
+        value_row = []
+        count_row = []
+        for level in experience_names:
+            stats = skill_experience_stats.get((skill_name, level), {"count": 0, "mean": None})
+            count_row.append(stats["count"])
+            value_row.append(stats["mean"] if stats["count"] >= 5 else None)
+        skill_experience_values.append(value_row)
+        skill_experience_counts.append(count_row)
+
+    top_paying = (
+        top.sort_values(["avg_salary", "skill"], ascending=[False, True]).head(10)
+        if not top.empty else top
+    )
+    salary_summary = {
+        "mean": safe_num(salary_values.mean(), 0),
+        "median": safe_num(np.median(salary_values), 0),
+        "min": safe_num(salary_values.min(), 0),
+        "max": safe_num(salary_values.max(), 0),
     }
 
     deltas = compute_deltas(f)
@@ -452,6 +540,39 @@ def api_dashboard():
             "trend": trend,
         },
         "salary_by_industry": ind_chart,
+        "jobs_by_industry": jobs_industry_chart,
+        "skills_by_industry": {
+            "labels": top_industry_skills,
+            "series": industry_series,
+        },
+        "skills_by_title": {
+            "skills": skill_names,
+            "titles": title_names,
+            "values": skill_title_values,
+            "counts": skill_title_count_values,
+        },
+        "preferred_tools": {
+            "labels": tool_counts.index.tolist(),
+            "values": [int(value) for value in tool_counts.values.tolist()],
+        },
+        "salary_distribution": {
+            "centers": [safe_num((histogram_edges[i] + histogram_edges[i + 1]) / 2, 0)
+                        for i in range(len(histogram_counts))],
+            "counts": [int(value) for value in histogram_counts.tolist()],
+        },
+        "salary_summary": salary_summary,
+        "experience_summary": experience_summary,
+        "top_paying_skills": {
+            "labels": top_paying["skill"].tolist(),
+            "values": [safe_num(value, 0) for value in top_paying["avg_salary"].tolist()],
+            "counts": [int(value) for value in top_paying["count"].tolist()],
+        },
+        "skill_experience": {
+            "skills": skill_names,
+            "experiences": experience_names,
+            "values": skill_experience_values,
+            "counts": skill_experience_counts,
+        },
         "key_insights": build_insights(f, top, safe_num(r, 3) if r is not None else None),
         "recommendations": build_recommendations(f, top, safe_num(r, 3) if r is not None else None),
         "last_updated": DATA_META.get("last_updated"),
